@@ -1,6 +1,8 @@
 package cz.sg.cz.sg.apexridge
 
-import cz.sg.cz.sg.common.getClaudeApiKey
+import cz.sg.cz.sg.apexridge.model.HardwareType.*
+import cz.sg.cz.sg.apexridge.model.ProductBrief
+import cz.sg.cz.sg.common.getGoogleApiKey
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -22,7 +24,7 @@ suspend fun runParallelCampaign(
                 println("[START] Zpracovávám ${product.sku} - ${product.name}")
                 try {
                     // Každý úkol má čistý stav agenta
-                    val agent = createMarketingAgent(getClaudeApiKey(), tools)
+                    val agent = createMarketingAgent(getGoogleApiKey(), tools)
 
                     val prompt = """
                         Vytvoř kampaň pro produkt:
@@ -47,11 +49,11 @@ suspend fun runParallelCampaign(
 
 fun main(): Unit = runBlocking {
     val catalog = listOf(
-        ProductBrief("AR-001", "Bunda Summit Pro 3L", "OBLECENI", "Gore-Tex Pro, 420g, vodní sloupec 28 000 mm"),
-        ProductBrief("AR-002", "Cepín NorthFace Carbon", "HARDWARE", "Karbonové topůrko, ocelový hrot T-rated, 290g"),
-        ProductBrief("AR-003", "Lano Glacier Dry 9.2mm", "LANA", "Trojitá impregnace UIAA Dry, 60m, pádový faktor 1.77"),
+        ProductBrief("AR-001", "Bunda Summit Pro 3L", OBLECENI, "Gore-Tex Pro, 420g, vodní sloupec 28 000 mm"),
+        ProductBrief("AR-002", "Cepín NorthFace Carbon", HARDWARE, "Karbonové topůrko, ocelový hrot T-rated, 290g"),
+        ProductBrief("AR-003", "Lano Glacier Dry 9.2mm", LANA, "Trojitá impregnace UIAA Dry, 60m, pádový faktor 1.77"),
         // ... zde může být 100+ dalších položek z databáze
     )
 
-    runParallelCampaign(products = catalog, maxConcurrency = 10)
+    runParallelCampaign(products = catalog)
 }
