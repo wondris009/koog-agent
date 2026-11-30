@@ -2,7 +2,6 @@ package cz.sg.cz.sg.apexridge
 
 import cz.sg.cz.sg.apexridge.model.HardwareType.*
 import cz.sg.cz.sg.apexridge.model.ProductBrief
-import cz.sg.cz.sg.common.getGoogleApiKey
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -10,8 +9,12 @@ import java.io.File
 
 suspend fun runParallelCampaign(
     products: List<ProductBrief>,
-    maxConcurrency: Int = 10
+    maxConcurrency: Int = 10,
+    providerConfig: LlmProviderConfig = AnthropicProviderConfig(),
+    modelTier: ModelTier = ModelTier.CHEAP,
+    fallbackOnHighLoad: Boolean = true,
 ) = coroutineScope {
+    val apiKey = providerConfig.apiKey()
     val outputDir = File("./campaign_outputs")
     val tools = MarketingTools(outputDir)
 
@@ -24,7 +27,13 @@ suspend fun runParallelCampaign(
                 println("[START] Zpracovávám ${product.sku} - ${product.name}")
                 try {
                     // Každý úkol má čistý stav agenta
-                    val agent = createMarketingAgent(getGoogleApiKey(), tools)
+                    val agent = createMarketingAgent(
+                        tools = tools,
+                        providerConfig = providerConfig,
+                        modelTier = modelTier,
+                        fallbackOnHighLoad = fallbackOnHighLoad,
+                        apiKey = apiKey,
+                    )
 
                     val prompt = """
                         Vytvoř kampaň pro produkt:
