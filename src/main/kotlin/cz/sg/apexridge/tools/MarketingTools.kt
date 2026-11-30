@@ -1,4 +1,4 @@
-package cz.sg.cz.sg.apexridge
+package cz.sg.cz.sg.apexridge.tools
 
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool

@@ -1,7 +1,13 @@
 package cz.sg.cz.sg.apexridge
 
+import ai.koog.rag.base.files.JVMFileSystemProvider
+import ai.koog.skills.discovery.discoverSkills
+import ai.koog.skills.prompt.SkillsPromptFormat
+import ai.koog.skills.prompt.generateSkillsPrompt
 import cz.sg.cz.sg.apexridge.model.HardwareType.*
 import cz.sg.cz.sg.apexridge.model.ProductBrief
+import cz.sg.cz.sg.apexridge.tools.MarketingTools
+import cz.sg.cz.sg.apexridge.tools.SkillScriptTools
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
@@ -10,16 +16,42 @@ import java.io.File
 
 private val logger = KotlinLogging.logger {}
 
+suspend fun loadSkillsPrompt(skillsDir: File = File("./skills")): String {
+    val canonicalSkillsDir = skillsDir.canonicalFile
+    if (!canonicalSkillsDir.isDirectory) {
+        logger.warn { "Adresář se skills neexistuje: ${canonicalSkillsDir.absolutePath}" }
+        return ""
+    }
+    val discoveredSkills = discoverSkills(
+        fs = JVMFileSystemProvider.ReadOnly,
+        directoriesToSearch = listOf(canonicalSkillsDir.absolutePath),
+    )
+    if (discoveredSkills.isEmpty()) {
+        logger.warn { "V adresáři ${canonicalSkillsDir.absolutePath} nebyly nalezeny žádné skills." }
+        return ""
+    }
+    logger.info { "Načteno ${discoveredSkills.size} skills: ${discoveredSkills.joinToString { it.name }}" }
+    return generateSkillsPrompt(discoveredSkills, SkillsPromptFormat.XML)
+}
+
 suspend fun runParallelCampaign(
     products: List<ProductBrief>,
     maxConcurrency: Int = 10,
     providerConfig: LlmProviderConfig = AnthropicProviderConfig(),
     modelTier: ModelTier = ModelTier.CHEAP,
     fallbackOnHighLoad: Boolean = true,
+    skillsDir: File = File("./skills"),
 ) = coroutineScope {
     val apiKey = providerConfig.apiKey()
     val outputDir = File("./campaign_outputs")
     val tools = MarketingTools(outputDir)
+    val canonicalSkillsDir = skillsDir.canonicalFile
+    val skillsPrompt = loadSkillsPrompt(canonicalSkillsDir)
+    val skillScriptTools = if (skillsPrompt.isNotBlank()) {
+        SkillScriptTools(skillsRootDir = canonicalSkillsDir, outputDir = outputDir)
+    } else {
+        null
+    }
 
     // Řízení paralelismu (rate-limit ochrana)
     val semaphore = Semaphore(maxConcurrency)
@@ -36,6 +68,8 @@ suspend fun runParallelCampaign(
                         modelTier = modelTier,
                         fallbackOnHighLoad = fallbackOnHighLoad,
                         apiKey = apiKey,
+                        skillsPrompt = skillsPrompt,
+                        skillScriptTools = skillScriptTools,
                     )
 
                     val prompt = """

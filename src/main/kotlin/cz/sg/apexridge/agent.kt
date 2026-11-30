@@ -4,6 +4,8 @@ import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.core.tools.ToolDescriptor
 import ai.koog.agents.core.tools.ToolRegistry
+import ai.koog.agents.ext.tool.file.ListDirectoryTool
+import ai.koog.agents.ext.tool.file.ReadFileTool
 import ai.koog.prompt.Prompt
 import ai.koog.prompt.dsl.ModerationResult
 import ai.koog.prompt.dsl.prompt
@@ -13,6 +15,9 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.LLMChoice
 import ai.koog.prompt.message.Message
 import ai.koog.prompt.streaming.StreamFrame
+import ai.koog.rag.base.files.JVMFileSystemProvider
+import cz.sg.cz.sg.apexridge.tools.MarketingTools
+import cz.sg.cz.sg.apexridge.tools.SkillScriptTools
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -116,6 +121,8 @@ fun createMarketingAgent(
     fallbackOnHighLoad: Boolean = true,
     apiKey: String = providerConfig.apiKey(),
     promptExecutor: PromptExecutor? = null,
+    skillsPrompt: String = "",
+    skillScriptTools: SkillScriptTools? = null,
 ): AIAgent<String, String> {
     val selectedModel = providerConfig.modelFor(modelTier)
     val resolvedExecutor = promptExecutor ?: run {
@@ -133,6 +140,34 @@ fun createMarketingAgent(
 
     val toolRegistry = ToolRegistry {
         tools(tools.asTools())
+        if (skillsPrompt.isNotBlank()) {
+            tool(ListDirectoryTool(JVMFileSystemProvider.ReadOnly))
+            tool(ReadFileTool(JVMFileSystemProvider.ReadOnly))
+        }
+        if (skillScriptTools != null) {
+            tools(skillScriptTools.asTools())
+        }
+    }
+
+    val baseSystemPrompt = """
+        Jsi marketingový specialista značky ApexRidge Gear.
+        Tvým úkolem je pro zadaný horolezecký produkt:
+        1. Zjistit pravidla komunikace pomocí nástroje 'getPricingGuidelines'.
+        2. Napsat produktový popisek na e-shop a 3 příspěvky na sociální sítě.
+        3. Výsledek povinně uložit přes nástroj 'saveMarketingAsset' pod názvem '<sku>-kampan.md' s neprázdným parametrem 'content'.
+        4. Nevypisuj žádnou textovou odpověď ani průběžné poznámky, dokud nástroj 'saveMarketingAsset' úspěšně neuloží soubor. Krátké potvrzení vrať až po uložení.
+    """.trimIndent()
+
+    val fullSystemPrompt = if (skillsPrompt.isNotBlank()) {
+        """
+        $baseSystemPrompt
+
+        Máš k dispozici následující dovednosti (skills). Než začneš psát kampaň, projdi si relevantní skill pomocí nástrojů pro čtení souborů (ListDirectoryTool, ReadFileTool) a řiď se jeho pokyny i následnou validací:
+
+        $skillsPrompt
+        """.trimIndent()
+    } else {
+        baseSystemPrompt
     }
 
     return AIAgent(
@@ -142,19 +177,10 @@ fun createMarketingAgent(
                 id = "marketing-agent",
                 params = providerConfig.createPromptParams(),
             ) {
-                system(
-                    """
-                    Jsi marketingový specialista značky ApexRidge Gear.
-                    Tvým úkolem je pro zadaný horolezecký produkt:
-                    1. Zjistit pravidla komunikace pomocí nástroje 'getPricingGuidelines'.
-                    2. Napsat produktový popisek na e-shop a 3 příspěvky na sociální sítě.
-                    3. Výsledek povinně uložit přes nástroj 'saveMarketingAsset' pod názvem '<sku>-kampan.md' s neprázdným parametrem 'content'.
-                    4. Nevypisuj žádnou textovou odpověď ani průběžné poznámky, dokud nástroj 'saveMarketingAsset' úspěšně neuloží soubor. Krátké potvrzení vrať až po uložení.
-                    """.trimIndent()
-                )
+                system(fullSystemPrompt)
             },
             model = selectedModel,
-            maxAgentIterations = 15 // Důležitá pojistka proti zacyklení a vyčerpání kreditu!
+            maxAgentIterations = 20 // Důležitá pojistka proti zacyklení a vyčerpání kreditu!
         ),
         toolRegistry = toolRegistry
     )
