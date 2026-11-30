@@ -2,10 +2,13 @@ package cz.sg.cz.sg.apexridge
 
 import cz.sg.cz.sg.apexridge.model.HardwareType.*
 import cz.sg.cz.sg.apexridge.model.ProductBrief
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
+
+private val logger = KotlinLogging.logger {}
 
 suspend fun runParallelCampaign(
     products: List<ProductBrief>,
@@ -24,7 +27,7 @@ suspend fun runParallelCampaign(
     val jobs = products.map { product ->
         async(Dispatchers.IO) {
             semaphore.withPermit {
-                println("[START] Zpracovávám ${product.sku} - ${product.name}")
+                logger.info { "[START] Zpracovávám ${product.sku} - ${product.name}" }
                 try {
                     // Každý úkol má čistý stav agenta
                     val agent = createMarketingAgent(
@@ -44,9 +47,9 @@ suspend fun runParallelCampaign(
                     """.trimIndent()
 
                     val result = agent.run(prompt)
-                    println("[HOTOVO] ${product.sku}: $result")
+                    logger.info { "[HOTOVO] ${product.sku}: $result" }
                 } catch (e: Exception) {
-                    println("[CHYBA] ${product.sku}: ${e.message}")
+                    logger.error(e) { "[ERROR] ${product.sku}: ${e.message}" }
                 }
             }
         }
