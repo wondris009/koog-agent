@@ -1,4 +1,4 @@
-package cz.sg.learning
+package cz.sg.cz.sg.learning
 
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.dsl.builder.strategy
@@ -13,7 +13,7 @@ import ai.koog.agents.core.tools.annotations.Tool
 import ai.koog.agents.core.tools.reflect.ToolSet
 import ai.koog.prompt.executor.clients.google.GoogleModels
 import ai.koog.prompt.executor.llms.all.simpleGoogleAIExecutor
-import cz.sg.common.getGoogleApiKey
+import cz.sg.cz.sg.common.getGoogleApiKey
 import kotlinx.coroutines.runBlocking
 
 val calculatorAgentStrategy = strategy<String, String>("Simple calculator") {

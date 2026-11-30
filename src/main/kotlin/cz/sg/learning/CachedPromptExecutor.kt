@@ -1,4 +1,4 @@
-package cz.sg.learning
+package cz.sg.cz.sg.learning
 
 import ai.koog.prompt.cache.files.FilePromptCache
 import ai.koog.prompt.dsl.prompt
@@ -7,7 +7,7 @@ import ai.koog.prompt.executor.clients.google.GoogleLLMClient
 import ai.koog.prompt.executor.clients.google.GoogleModels
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
 import ai.koog.prompt.message.MessagePart
-import cz.sg.common.getGoogleApiKey
+import cz.sg.cz.sg.common.getGoogleApiKey
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import kotlin.system.measureTimeMillis
