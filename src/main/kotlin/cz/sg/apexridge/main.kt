@@ -1,11 +1,16 @@
 package cz.sg.apexridge
 
+import ai.koog.prompt.llm.LLModel
 import ai.koog.rag.base.files.JVMFileSystemProvider
 import ai.koog.skills.discovery.discoverSkills
 import ai.koog.skills.prompt.SkillsPromptFormat
 import ai.koog.skills.prompt.generateSkillsPrompt
+import cz.sg.apexridge.model.AnthropicProviderConfig
 import cz.sg.apexridge.model.HardwareType.*
+import cz.sg.apexridge.model.LlmProviderConfig
+import cz.sg.apexridge.model.ModelTier
 import cz.sg.apexridge.model.ProductBrief
+import cz.sg.apexridge.tools.ImageGenerationTools
 import cz.sg.apexridge.tools.MarketingTools
 import cz.sg.apexridge.tools.SkillScriptTools
 import cz.sg.common.toTimestampString
@@ -43,17 +48,15 @@ suspend fun runParallelCampaign(
     modelTier: ModelTier = ModelTier.CHEAP,
     fallbackOnHighLoad: Boolean = true,
     skillsDir: File = File("./skills"),
+    outputDir: File = File("./campaign_outputs"),
+    generateImages: Boolean = true,
+    imageProviderConfig: LlmProviderConfig = AnthropicProviderConfig(),
+    imageModel: LLModel = imageProviderConfig.cheapModel,
 ) = coroutineScope {
     val apiKey = providerConfig.apiKey()
-    val outputDir = File("./campaign_outputs")
-    val tools = MarketingTools(outputDir)
+    val imageApiKey = if (generateImages) imageProviderConfig.apiKey() else ""
     val canonicalSkillsDir = skillsDir.canonicalFile
     val skillsPrompt = loadSkillsPrompt(canonicalSkillsDir)
-    val skillScriptTools = if (skillsPrompt.isNotBlank()) {
-        SkillScriptTools(skillsRootDir = canonicalSkillsDir, outputDir = outputDir)
-    } else {
-        null
-    }
 
     // Řízení paralelismu (rate-limit ochrana)
     val semaphore = Semaphore(maxConcurrency)
@@ -63,6 +66,52 @@ suspend fun runParallelCampaign(
             semaphore.withPermit {
                 logger.info { "[START] Zpracovávám ${product.sku} - ${product.name}" }
                 try {
+                    val safeProductDirName = File(product.sku).name
+                    val productOutputDir = File(outputDir, safeProductDirName).apply { mkdirs() }
+
+                    if (generateImages) {
+                        val productImagesDir = File(productOutputDir, "images").apply { mkdirs() }
+
+                        val imageTools = ImageGenerationTools(
+                            imagesDir = productImagesDir,
+                            imageModel = imageModel,
+                            promptExecutorFactory = { imageProviderConfig.createExecutor(imageApiKey) },
+                        )
+                        val imageAgent = createProductImageAgent(
+                            imageTools = imageTools,
+                            providerConfig = imageProviderConfig,
+                            modelTier = ModelTier.CHEAP,
+                            fallbackOnHighLoad = fallbackOnHighLoad,
+                            apiKey = imageApiKey,
+                        )
+
+                        val imagePrompt = """
+                            Vygeneruj 2 produktové obrázky pro produkt:
+                            SKU: ${product.sku}
+                            Název: ${product.name}
+                            Kategorie: ${product.category}
+                            Specifikace: ${product.specs}
+                            
+                            Ulož je jako '${product.sku}-small.svg' (imageType=SMALL) a '${product.sku}-detail.svg' (imageType=DETAIL).
+                        """.trimIndent()
+
+                        val imageResult = imageAgent.run(imagePrompt)
+                        logger.info { "[OBRÁZKY HOTOVY] ${product.sku}: $imageResult" }
+                    } else {
+                        logger.info { "[OBRÁZKY PŘESKOČENY] ${product.sku}: generování obrázků je vypnuté." }
+                    }
+
+                    val tools = MarketingTools(productOutputDir)
+                    val skillScriptTools = if (skillsPrompt.isNotBlank()) {
+                        SkillScriptTools(
+                            skillsRootDir = canonicalSkillsDir,
+                            outputDir = productOutputDir,
+                            includeImages = generateImages,
+                        )
+                    } else {
+                        null
+                    }
+
                     // Každý úkol má čistý stav agenta
                     val agent = createMarketingAgent(
                         tools = tools,
@@ -72,15 +121,22 @@ suspend fun runParallelCampaign(
                         apiKey = apiKey,
                         skillsPrompt = skillsPrompt,
                         skillScriptTools = skillScriptTools,
+                        includeImages = generateImages,
                     )
 
-                    val prompt = """
-                        Vytvoř kampaň pro produkt:
-                        SKU: ${product.sku}
-                        Název: ${product.name}
-                        Kategorie: ${product.category}
-                        Specifikace: ${product.specs}
-                    """.trimIndent()
+                    val prompt = buildString {
+                        appendLine("Vytvoř kampaň pro produkt:")
+                        appendLine("SKU: ${product.sku}")
+                        appendLine("Název: ${product.name}")
+                        appendLine("Kategorie: ${product.category}")
+                        appendLine("Specifikace: ${product.specs}")
+                        if (generateImages) {
+                            appendLine()
+                            appendLine("Vygenerované obrázky (relativní cesty v adresáři produktu):")
+                            appendLine("- Malý úvodní obrázek (na začátek MD souboru): images/${product.sku}-small.svg")
+                            appendLine("- Detailní obrázek (větší s vyššími detaily): images/${product.sku}-detail.svg")
+                        }
+                    }.trim()
 
                     val result = agent.run(prompt)
                     logger.info { "[HOTOVO] ${product.sku}: $result" }
@@ -90,8 +146,6 @@ suspend fun runParallelCampaign(
             }
         }
     }
-
-    // Počkáme na dokončení všech paralelních agentů
     jobs.awaitAll()
 }
 
@@ -100,12 +154,16 @@ fun main(): Unit = runBlocking {
         ProductBrief("AR-001", "Bunda Summit Pro 3L", OBLECENI, "Gore-Tex Pro, 420g, vodní sloupec 28 000 mm"),
         ProductBrief("AR-002", "Cepín NorthFace Carbon", HARDWARE, "Karbonové topůrko, ocelový hrot T-rated, 290g"),
         ProductBrief("AR-003", "Lano Glacier Dry 9.2mm", LANA, "Trojitá impregnace UIAA Dry, 60m, pádový faktor 1.77"),
-        // ... zde může být 100+ dalších položek z databáze
     )
 
-    logger.info { "Zacinam vytvaret marketingovou strategii" }
+    val generateImages = false
+
+    logger.info { "Zacinam vytvaret marketingovou strategii (generateImages=$generateImages)" }
     val formattedTime = measureTimeMillis {
-        runParallelCampaign(products = catalog)
+        runParallelCampaign(
+            products = catalog,
+            generateImages = generateImages,
+        )
     }
     logger.info { "Strategie hotova za ${formattedTime.toTimestampString()}" }
 }

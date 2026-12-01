@@ -16,6 +16,11 @@ import ai.koog.prompt.message.LLMChoice
 import ai.koog.prompt.message.Message
 import ai.koog.prompt.streaming.StreamFrame
 import ai.koog.rag.base.files.JVMFileSystemProvider
+import cz.sg.apexridge.model.AnthropicProviderConfig
+import cz.sg.apexridge.model.GoogleProviderConfig
+import cz.sg.apexridge.model.LlmProviderConfig
+import cz.sg.apexridge.model.ModelTier
+import cz.sg.apexridge.tools.ImageGenerationTools
 import cz.sg.apexridge.tools.MarketingTools
 import cz.sg.apexridge.tools.SkillScriptTools
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -114,6 +119,71 @@ internal class HighLoadFallbackPromptExecutor(
     }
 }
 
+private fun resolvePromptExecutor(
+    providerConfig: LlmProviderConfig,
+    selectedModel: LLModel,
+    fallbackOnHighLoad: Boolean,
+    apiKey: String,
+    promptExecutor: PromptExecutor?,
+): PromptExecutor = promptExecutor ?: run {
+    val baseExecutor = providerConfig.createExecutor(apiKey)
+    if (fallbackOnHighLoad && selectedModel != providerConfig.cheapModel) {
+        HighLoadFallbackPromptExecutor(
+            delegate = baseExecutor,
+            primaryModel = selectedModel,
+            fallbackModel = providerConfig.cheapModel,
+        )
+    } else {
+        baseExecutor
+    }
+}
+
+fun createProductImageAgent(
+    imageTools: ImageGenerationTools,
+    providerConfig: LlmProviderConfig = AnthropicProviderConfig(),
+    modelTier: ModelTier = ModelTier.CHEAP,
+    fallbackOnHighLoad: Boolean = true,
+    apiKey: String = providerConfig.apiKey(),
+    promptExecutor: PromptExecutor? = null,
+): AIAgent<String, String> {
+    val selectedModel = providerConfig.modelFor(modelTier)
+    val resolvedExecutor = resolvePromptExecutor(
+        providerConfig = providerConfig,
+        selectedModel = selectedModel,
+        fallbackOnHighLoad = fallbackOnHighLoad,
+        apiKey = apiKey,
+        promptExecutor = promptExecutor,
+    )
+
+    val toolRegistry = ToolRegistry {
+        tools(imageTools.asTools())
+    }
+
+    val systemPrompt = """
+        Jsi specialista na produktovou grafiku a technické ilustrace značky ApexRidge Gear.
+        Tvým úkolem je pro zadaný horolezecký produkt vygenerovat přes nástroj 'generateProductImage' přesně 2 vektorové SVG obrázky pomocí Anthropic Claude:
+        1. Malý úvodní obrázek (imageType=SMALL, název '<sku>-small.svg'): čistý, minimalistický produktový náhled na neutrálním světlém pozadí, vhodný na úplný začátek Markdown dokumentu.
+        2. Větší detailní obrázek (imageType=DETAIL, název '<sku>-detail.svg'): vysoce detailní technická vektorová ilustrace produktu v autentickém horském prostředí se zaměřením na materiály, zpracování a konstrukční detaily.
+        Pro oba obrázky napiš přesný a bohatý anglický vizuální prompt vycházející ze specifikace produktu.
+        Nevypisuj žádnou textovou odpověď, dokud oba obrázky úspěšně neuložíš. Po uložení vrať stručný přehled obou relativních cest ('images/<sku>-small.svg' a 'images/<sku>-detail.svg').
+    """.trimIndent()
+
+    return AIAgent(
+        promptExecutor = resolvedExecutor,
+        agentConfig = AIAgentConfig(
+            prompt = prompt(
+                id = "product-image-agent",
+                params = providerConfig.createPromptParams(),
+            ) {
+                system(systemPrompt)
+            },
+            model = selectedModel,
+            maxAgentIterations = 12,
+        ),
+        toolRegistry = toolRegistry,
+    )
+}
+
 fun createMarketingAgent(
     tools: MarketingTools,
     providerConfig: LlmProviderConfig = GoogleProviderConfig(),
@@ -123,20 +193,16 @@ fun createMarketingAgent(
     promptExecutor: PromptExecutor? = null,
     skillsPrompt: String = "",
     skillScriptTools: SkillScriptTools? = null,
+    includeImages: Boolean = true,
 ): AIAgent<String, String> {
     val selectedModel = providerConfig.modelFor(modelTier)
-    val resolvedExecutor = promptExecutor ?: run {
-        val baseExecutor = providerConfig.createExecutor(apiKey)
-        if (fallbackOnHighLoad && selectedModel != providerConfig.cheapModel) {
-            HighLoadFallbackPromptExecutor(
-                delegate = baseExecutor,
-                primaryModel = selectedModel,
-                fallbackModel = providerConfig.cheapModel,
-            )
-        } else {
-            baseExecutor
-        }
-    }
+    val resolvedExecutor = resolvePromptExecutor(
+        providerConfig = providerConfig,
+        selectedModel = selectedModel,
+        fallbackOnHighLoad = fallbackOnHighLoad,
+        apiKey = apiKey,
+        promptExecutor = promptExecutor,
+    )
 
     val toolRegistry = ToolRegistry {
         tools(tools.asTools())
@@ -149,13 +215,24 @@ fun createMarketingAgent(
         }
     }
 
+    val imageInstructions = if (includeImages) {
+        """
+        3. Do Markdown dokumentu povinně vložit 2 vygenerované obrázky ze složky 'images/':
+           - malý úvodní obrázek hned na začátek dokumentu pod hlavní nadpis (`![...](images/<sku>-small.svg)`),
+           - větší detailní obrázek do sekce e-shop popisku nebo samostatné vizuální sekce (`![...](images/<sku>-detail.svg)`).
+        """.trimIndent()
+    } else {
+        "3. Generování obrázků je vypnuté — do Markdown dokumentu nevkládej žádné obrázky ani odkazy do složky 'images/'."
+    }
+
     val baseSystemPrompt = """
         Jsi marketingový specialista značky ApexRidge Gear.
         Tvým úkolem je pro zadaný horolezecký produkt:
         1. Zjistit pravidla komunikace pomocí nástroje 'getPricingGuidelines'.
         2. Napsat produktový popisek na e-shop a 3 příspěvky na sociální sítě.
-        3. Výsledek povinně uložit přes nástroj 'saveMarketingAsset' pod názvem '<sku>-kampan.md' s neprázdným parametrem 'content'.
-        4. Nevypisuj žádnou textovou odpověď ani průběžné poznámky, dokud nástroj 'saveMarketingAsset' úspěšně neuloží soubor. Krátké potvrzení vrať až po uložení.
+        $imageInstructions
+        4. Výsledek povinně uložit přes nástroj 'saveMarketingAsset' pod názvem '<sku>-kampan.md' s neprázdným parametrem 'content'.
+        5. Nevypisuj žádnou textovou odpověď ani průběžné poznámky, dokud nástroj 'saveMarketingAsset' úspěšně neuloží soubor. Krátké potvrzení vrať až po uložení.
     """.trimIndent()
 
     val fullSystemPrompt = if (skillsPrompt.isNotBlank()) {

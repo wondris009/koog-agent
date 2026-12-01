@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 class SkillScriptTools(
     private val skillsRootDir: File,
     private val outputDir: File,
+    private val includeImages: Boolean = true,
 ) : ToolSet {
 
     @Tool
@@ -33,7 +34,15 @@ class SkillScriptTools(
         }
 
         val safeOutputFile = File(outputDir.canonicalFile, File(outputFileName).name)
-        val process = ProcessBuilder("python3", scriptFile.absolutePath, safeOutputFile.absolutePath)
+        val command = buildList {
+            add("python3")
+            add(scriptFile.absolutePath)
+            if (!includeImages && scriptFile.name == "check_campaign.py") {
+                add("--no-images")
+            }
+            add(safeOutputFile.absolutePath)
+        }
+        val process = ProcessBuilder(command)
             .redirectErrorStream(true)
             .start()
 
