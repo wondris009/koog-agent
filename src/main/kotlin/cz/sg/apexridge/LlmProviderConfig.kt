@@ -1,4 +1,4 @@
-package cz.sg.cz.sg.apexridge
+package cz.sg.apexridge
 
 import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
 import ai.koog.prompt.executor.clients.anthropic.AnthropicParams
@@ -11,8 +11,8 @@ import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.params.LLMParams
-import cz.sg.cz.sg.common.getClaudeApiKey
-import cz.sg.cz.sg.common.getGoogleApiKey
+import cz.sg.common.getClaudeApiKey
+import cz.sg.common.getGoogleApiKey
 
 enum class ModelTier {
     EXPENSIVE,

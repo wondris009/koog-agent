@@ -1,14 +1,14 @@
-package cz.sg.cz.sg.apexridge
+package cz.sg.apexridge
 
 import ai.koog.rag.base.files.JVMFileSystemProvider
 import ai.koog.skills.discovery.discoverSkills
 import ai.koog.skills.prompt.SkillsPromptFormat
 import ai.koog.skills.prompt.generateSkillsPrompt
-import cz.sg.cz.sg.apexridge.model.HardwareType.*
-import cz.sg.cz.sg.apexridge.model.ProductBrief
-import cz.sg.cz.sg.apexridge.tools.MarketingTools
-import cz.sg.cz.sg.apexridge.tools.SkillScriptTools
-import cz.sg.cz.sg.common.toTimestampString
+import cz.sg.apexridge.model.HardwareType.*
+import cz.sg.apexridge.model.ProductBrief
+import cz.sg.apexridge.tools.MarketingTools
+import cz.sg.apexridge.tools.SkillScriptTools
+import cz.sg.common.toTimestampString
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore

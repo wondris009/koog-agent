@@ -1,9 +1,9 @@
-package cz.sg.cz.sg.learning
+package cz.sg.learning
 
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.google.GoogleLLMClient
 import ai.koog.prompt.executor.clients.google.GoogleModels
-import cz.sg.cz.sg.common.getGoogleApiKey
+import cz.sg.common.getGoogleApiKey
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 

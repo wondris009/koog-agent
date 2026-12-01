@@ -44,7 +44,7 @@ configurations.runtimeClasspath {
 }
 
 application {
-    mainClass.set("cz.sg.cz.sg.apexridge.MainKt")
+    mainClass.set("cz.sg.apexridge.MainKt")
 }
 
 tasks.jar {

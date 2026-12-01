@@ -1,4 +1,4 @@
-package cz.sg.cz.sg.common
+package cz.sg.common
 
 fun Long.toTimestampString(): String {
     val hours = this / 3_600_000

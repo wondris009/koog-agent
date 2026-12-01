@@ -1,10 +1,10 @@
-package cz.sg.cz.sg.apexridge.tools
+package cz.sg.apexridge.tools
 
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
 import ai.koog.agents.core.tools.reflect.ToolSet
-import cz.sg.cz.sg.apexridge.model.HardwareType
-import cz.sg.cz.sg.apexridge.model.HardwareType.*
+import cz.sg.apexridge.model.HardwareType
+import cz.sg.apexridge.model.HardwareType.*
 import java.io.File
 
 @LLMDescription("Nástroje pro ukládání marketingových podkladů a čtení technických specifikací")

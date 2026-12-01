@@ -1,4 +1,4 @@
-package cz.sg.cz.sg.common
+package cz.sg.common
 
 enum class LLMProvider(val envVar: String, val providerName: String) {
     GOOGLE("GEMINI_API_KEY", "Gemini"),

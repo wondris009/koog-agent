@@ -1,9 +1,9 @@
-package cz.sg.cz.sg.learning
+package cz.sg.learning
 
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.prompt.executor.clients.google.GoogleModels
 import ai.koog.prompt.executor.llms.all.simpleGoogleAIExecutor
-import cz.sg.cz.sg.common.getGoogleApiKey
+import cz.sg.common.getGoogleApiKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking

@@ -1,4 +1,4 @@
-package cz.sg.cz.sg.apexridge
+package cz.sg.apexridge
 
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
@@ -16,8 +16,8 @@ import ai.koog.prompt.message.LLMChoice
 import ai.koog.prompt.message.Message
 import ai.koog.prompt.streaming.StreamFrame
 import ai.koog.rag.base.files.JVMFileSystemProvider
-import cz.sg.cz.sg.apexridge.tools.MarketingTools
-import cz.sg.cz.sg.apexridge.tools.SkillScriptTools
+import cz.sg.apexridge.tools.MarketingTools
+import cz.sg.apexridge.tools.SkillScriptTools
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow

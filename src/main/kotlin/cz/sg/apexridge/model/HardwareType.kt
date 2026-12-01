@@ -1,4 +1,4 @@
-package cz.sg.cz.sg.apexridge.model
+package cz.sg.apexridge.model
 
 enum class HardwareType {
 
