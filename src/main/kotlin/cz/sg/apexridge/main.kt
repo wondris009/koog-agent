@@ -8,11 +8,13 @@ import cz.sg.cz.sg.apexridge.model.HardwareType.*
 import cz.sg.cz.sg.apexridge.model.ProductBrief
 import cz.sg.cz.sg.apexridge.tools.MarketingTools
 import cz.sg.cz.sg.apexridge.tools.SkillScriptTools
+import cz.sg.cz.sg.common.toTimestampString
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
+import kotlin.system.measureTimeMillis
 
 private val logger = KotlinLogging.logger {}
 
@@ -101,5 +103,9 @@ fun main(): Unit = runBlocking {
         // ... zde může být 100+ dalších položek z databáze
     )
 
-    runParallelCampaign(products = catalog)
+    logger.info { "Zacinam vytvaret marketingovou strategii" }
+    val formattedTime = measureTimeMillis {
+        runParallelCampaign(products = catalog)
+    }
+    logger.info { "Strategie hotova za ${formattedTime.toTimestampString()}" }
 }
