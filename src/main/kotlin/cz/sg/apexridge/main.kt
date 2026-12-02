@@ -8,7 +8,7 @@ import ai.koog.skills.prompt.generateSkillsPrompt
 import cz.sg.apexridge.mcp.DEFAULT_MCP_SSE_URL
 import cz.sg.apexridge.mcp.connectMcpSse
 import cz.sg.apexridge.model.AnthropicProviderConfig
-import cz.sg.apexridge.model.HardwareType.OBLECENI
+import cz.sg.apexridge.model.HardwareType.*
 import cz.sg.apexridge.model.LlmProviderConfig
 import cz.sg.apexridge.model.ModelTier
 import cz.sg.apexridge.model.ProductBrief
@@ -165,8 +165,8 @@ suspend fun runParallelCampaign(
 fun main(): Unit = runBlocking {
     val catalog = listOf(
         ProductBrief("AR-001", "Bunda Summit Pro 3L", OBLECENI, "Gore-Tex Pro, 420g, vodní sloupec 28 000 mm"),
-//        ProductBrief("AR-002", "Cepín NorthFace Carbon", HARDWARE, "Karbonové topůrko, ocelový hrot T-rated, 290g"),
-//        ProductBrief("AR-003", "Lano Glacier Dry 9.2mm", LANA, "Trojitá impregnace UIAA Dry, 60m, pádový faktor 1.77"),
+        ProductBrief("AR-002", "Cepín NorthFace Carbon", HARDWARE, "Karbonové topůrko, ocelový hrot T-rated, 290g"),
+        ProductBrief("AR-003", "Lano Glacier Dry 9.2mm", LANA, "Trojitá impregnace UIAA Dry, 60m, pádový faktor 1.77"),
     )
 
     val generateImages = false

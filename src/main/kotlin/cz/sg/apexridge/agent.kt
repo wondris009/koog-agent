@@ -2,6 +2,13 @@ package cz.sg.apexridge
 
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
+import ai.koog.agents.core.dsl.builder.strategy
+import ai.koog.agents.core.dsl.extension.nodeDoNothing
+import ai.koog.agents.core.dsl.extension.nodeExecuteTools
+import ai.koog.agents.core.dsl.extension.nodeLLMRequest
+import ai.koog.agents.core.dsl.extension.nodeLLMSendToolResults
+import ai.koog.agents.core.dsl.extension.onTextMessage
+import ai.koog.agents.core.dsl.extension.onToolCalls
 import ai.koog.agents.core.tools.ToolDescriptor
 import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.agents.ext.tool.file.ListDirectoryTool
@@ -249,7 +256,7 @@ fun createMarketingAgent(
         """
         $baseSystemPrompt
 
-        Máš k dispozici následující dovednosti (skills). Než začneš psát kampaň, projdi si relevantní skill pomocí nástrojů pro čtení souborů (ListDirectoryTool, ReadFileTool) a řiď se jeho pokyny i následnou validací:
+        Máš k dispozici následující dovednosti (skills). Než začneš psát kampaň, projdi si relevantní skill pomocí nástrojů pro čtení souborů (__list_directory__, __read_file__) a řiď se jeho pokyny i následnou validací:
 
         $skillsPrompt
         """.trimIndent()
@@ -263,6 +270,35 @@ fun createMarketingAgent(
     logger.info { "Full system prompt: $fullSystemPrompt" }
     println("")
 
+    val reminderPrompt =
+        "Soubor kampaně ještě nebyl uložen přes nástroj 'saveMarketingAsset'. " +
+            "Nevypisuj průběžné poznámky jako finální odpověď — pokračuj rovnou voláním nástrojů " +
+            "(přečti skill přes '__read_file__', sestav kampaň, ulož ji přes 'saveMarketingAsset' a případně ověř přes 'executeSkillScript')."
+
+    val marketingStrategy = strategy<String, String>("marketing-agent") {
+        val nodeSendInput by nodeLLMRequest()
+        val nodeExecuteTool by nodeExecuteTools()
+        val nodeSendToolResult by nodeLLMSendToolResults()
+        val nodeCheckSaved by nodeDoNothing<String>()
+
+        edge(nodeStart forwardTo nodeSendInput)
+
+        edge(nodeSendInput forwardTo nodeExecuteTool onToolCalls { true })
+        edge(nodeSendInput forwardTo nodeCheckSaved onTextMessage { true })
+
+        edge(nodeExecuteTool forwardTo nodeSendToolResult)
+
+        edge(nodeSendToolResult forwardTo nodeExecuteTool onToolCalls { true })
+        edge(nodeSendToolResult forwardTo nodeCheckSaved onTextMessage { true })
+
+        edge(nodeCheckSaved forwardTo nodeFinish onCondition { tools.hasSavedAsset() })
+        edge(
+            nodeCheckSaved forwardTo nodeSendInput
+                onCondition { !tools.hasSavedAsset() }
+                transformed { reminderPrompt }
+        )
+    }
+
     return AIAgent(
         promptExecutor = resolvedExecutor,
         agentConfig = AIAgentConfig(
@@ -275,6 +311,7 @@ fun createMarketingAgent(
             model = selectedModel,
             maxAgentIterations = 20 // Důležitá pojistka proti zacyklení a vyčerpání kreditu!
         ),
+        strategy = marketingStrategy,
         toolRegistry = toolRegistry
     )
 }

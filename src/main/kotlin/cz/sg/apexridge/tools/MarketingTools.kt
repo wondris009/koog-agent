@@ -11,17 +11,27 @@ import java.io.File
 @LLMDescription("Nástroje pro ukládání marketingových podkladů a čtení technických specifikací")
 class MarketingTools(private val outputDir: File) : ToolSet {
 
+    @Volatile
+    var savedAssetCount: Int = 0
+        private set
+
+    fun hasSavedAsset(): Boolean = savedAssetCount > 0
+
     @Tool
     @LLMDescription("Uloží vygenerovaný marketingový dokument do souboru ve formátu Markdown.")
     fun saveMarketingAsset(
         @LLMDescription("Název souboru bez cesty, např. 'bunda-summit-web.md'") fileName: String,
         @LLMDescription("Obsah dokumentu v Markdownu") content: String
     ): String {
+        if (content.isBlank()) {
+            return "CHYBA: Parametr 'content' nesmí být prázdný. Vygeneruj kompletní Markdown obsah kampaně a zavolej 'saveMarketingAsset' znovu."
+        }
         // Bezpečnostní pojistka proti path traversal (např. ../../etc/passwd)
         val safeName = File(fileName).name
         val targetFile = File(outputDir, safeName)
         targetFile.parentFile.mkdirs()
         targetFile.writeText(content)
+        savedAssetCount++
 
         return "Soubor '$safeName' byl úspěšně uložen (${content.length} znaků)."
     }

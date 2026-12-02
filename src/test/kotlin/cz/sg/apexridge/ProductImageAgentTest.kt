@@ -455,4 +455,75 @@ class ProductImageAgentTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `createMarketingAgent continues when LLM emits intermediate text before saving markdown`() = runBlocking {
+        val tempDir = Files.createTempDirectory("apexridge-noimg-retry-test").toFile()
+        try {
+            val productDir = File(tempDir, "AR-001")
+            val markdownWithoutImages = """
+                # Bunda Summit Pro 3L (AR-001)
+
+                ## E-shop popisek
+                Odolná třívrstvá bunda do extrémních horských podmínek.
+
+                - Gore-Tex Pro
+                - Hmotnost 420g
+
+                ## Sociální sítě
+
+                ### Instagram
+                Lehká ochrana na hřebeni. #ApexRidgeGear
+
+                ### LinkedIn
+                Třívrstvý laminát s důrazem na dlouhou životnost a opravitelnost.
+
+                ### Facebook
+                Vyrazte do hor s jistotou. Objednávejte na našem e-shopu!
+            """.trimIndent()
+
+            val marketingExecutor = ScriptedToolAgentExecutor(
+                mutableListOf(
+                    Message.Assistant(
+                        parts = listOf(MessagePart.Text("Nyní si přečtu skill dokumentaci pro pochopení pravidel.")),
+                        metaInfo = ResponseMetaInfo.Empty,
+                    ),
+                    Message.Assistant(
+                        parts = listOf(
+                            MessagePart.Tool.Call(
+                                id = "call-md-retry",
+                                tool = "saveMarketingAsset",
+                                args = buildJsonObject {
+                                    put("fileName", "AR-001-kampan.md")
+                                    put("content", markdownWithoutImages)
+                                },
+                            ),
+                        ),
+                        metaInfo = ResponseMetaInfo.Empty,
+                    ),
+                    Message.Assistant(
+                        parts = listOf(MessagePart.Text("Kampaň uložena do AR-001-kampan.md")),
+                        metaInfo = ResponseMetaInfo.Empty,
+                    ),
+                )
+            )
+
+            val marketingAgent = createMarketingAgent(
+                tools = MarketingTools(productDir),
+                providerConfig = AnthropicProviderConfig(),
+                apiKey = "test-key",
+                promptExecutor = marketingExecutor,
+                includeImages = false,
+            )
+
+            val output = marketingAgent.run("Vytvoř kampaň pro AR-001")
+
+            assertEquals("Kampaň uložena do AR-001-kampan.md", output)
+            val savedMd = File(productDir, "AR-001-kampan.md")
+            assertTrue(savedMd.isFile, "Expected AR-001-kampan.md to be saved even after intermediate text message")
+            assertTrue(savedMd.readText().contains("## E-shop popisek"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }
