@@ -257,6 +257,12 @@ fun createMarketingAgent(
         baseSystemPrompt
     }
 
+    println("")
+    logger.info { "Skill prompt jez je soucasti system promptu: $skillsPrompt" }
+    println("")
+    logger.info { "Full system prompt: $fullSystemPrompt" }
+    println("")
+
     return AIAgent(
         promptExecutor = resolvedExecutor,
         agentConfig = AIAgentConfig(
@@ -272,3 +278,5 @@ fun createMarketingAgent(
         toolRegistry = toolRegistry
     )
 }
+
+private val logger = KotlinLogging.logger {}

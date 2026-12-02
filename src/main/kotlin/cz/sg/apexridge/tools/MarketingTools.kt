@@ -27,7 +27,7 @@ class MarketingTools(private val outputDir: File) : ToolSet {
     }
 
     @Tool
-    @LLMDescription("Vrátí interní ceník a maržové mantinely pro danou kategorii vybavení.")
+    @LLMDescription("Vrátí komunikační a positioningová pravidla značky pro danou kategorii vybavení.")
     fun getPricingGuidelines(
         @LLMDescription("Kategorie produktu: OBLECENI, HARDWARE, LANA") category: HardwareType
     ): String {

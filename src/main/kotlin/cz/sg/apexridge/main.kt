@@ -130,8 +130,6 @@ suspend fun runParallelCampaign(
                             mcpToolRegistry = mcpConnection?.toolRegistry,
                         )
 
-                        logger.info { "" }
-
                         val prompt = buildString {
                             appendLine("Vytvoř kampaň pro produkt:")
                             appendLine("SKU: ${product.sku}")
@@ -146,8 +144,9 @@ suspend fun runParallelCampaign(
                             }
                         }.trim()
 
-                        logger.info { "prompt: $prompt" }
-                        logger.info { "" }
+                        println("")
+                        logger.info { "Prompt: $prompt" }
+                        println("")
 
                         val result = agent.run(prompt)
                         logger.info { "[HOTOVO] ${product.sku}: $result" }
