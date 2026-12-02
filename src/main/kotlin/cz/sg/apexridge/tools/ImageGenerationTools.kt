@@ -32,7 +32,7 @@ class ImageGenerationTools(
     @Tool
     @LLMDescription(
         "Vygeneruje vektorový SVG produktový obrázek pomocí Anthropic Claude a uloží jej do složky 'images' daného produktu. " +
-            "Použij imageType=SMALL pro malý úvodní náhled na začátek Markdown souboru a imageType=DETAIL pro větší detailní technickou ilustraci."
+                "Použij imageType=SMALL pro malý úvodní náhled na začátek Markdown souboru a imageType=DETAIL pro větší detailní technickou ilustraci."
     )
     suspend fun generateProductImage(
         @LLMDescription("Název souboru obrázku bez cesty, např. 'AR-001-small.svg' nebo 'AR-001-detail.svg'")

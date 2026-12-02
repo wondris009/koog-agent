@@ -4,7 +4,8 @@ import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
 import ai.koog.agents.core.tools.reflect.ToolSet
 import cz.sg.apexridge.model.HardwareType
-import cz.sg.apexridge.model.HardwareType.*
+import cz.sg.apexridge.model.HardwareType.HARDWARE
+import cz.sg.apexridge.model.HardwareType.OBLECENI
 import java.io.File
 
 @LLMDescription("Nástroje pro ukládání marketingových podkladů a čtení technických specifikací")

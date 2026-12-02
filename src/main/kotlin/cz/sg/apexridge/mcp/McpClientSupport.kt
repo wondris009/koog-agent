@@ -40,7 +40,7 @@ suspend fun connectMcpSse(
         if (e is CancellationException) throw e
         logger.warn {
             "Nepodařilo se připojit k MCP serveru na $sseUrl (${e.message}). " +
-                "Spusťte lokální server příkazem 'npm start --prefix mcp-server'. Pokračuji bez MCP nástrojů."
+                    "Spusťte lokální server příkazem 'npm start --prefix mcp-server'. Pokračuji bez MCP nástrojů."
         }
         null
     }
