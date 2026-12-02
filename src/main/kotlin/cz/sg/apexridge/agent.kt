@@ -194,6 +194,7 @@ fun createMarketingAgent(
     skillsPrompt: String = "",
     skillScriptTools: SkillScriptTools? = null,
     includeImages: Boolean = true,
+    mcpToolRegistry: ToolRegistry? = null,
 ): AIAgent<String, String> {
     val selectedModel = providerConfig.modelFor(modelTier)
     val resolvedExecutor = resolvePromptExecutor(
@@ -204,7 +205,7 @@ fun createMarketingAgent(
         promptExecutor = promptExecutor,
     )
 
-    val toolRegistry = ToolRegistry {
+    val baseToolRegistry = ToolRegistry {
         tools(tools.asTools())
         if (skillsPrompt.isNotBlank()) {
             tool(ListDirectoryTool(JVMFileSystemProvider.ReadOnly))
@@ -214,6 +215,7 @@ fun createMarketingAgent(
             tools(skillScriptTools.asTools())
         }
     }
+    val toolRegistry = if (mcpToolRegistry != null) baseToolRegistry + mcpToolRegistry else baseToolRegistry
 
     val imageInstructions = if (includeImages) {
         """
@@ -225,11 +227,19 @@ fun createMarketingAgent(
         "3. Generování obrázků je vypnuté — do Markdown dokumentu nevkládej žádné obrázky ani odkazy do složky 'images/'."
     }
 
+    val mcpInstructions = if (mcpToolRegistry != null && mcpToolRegistry.tools.isNotEmpty()) {
+        """
+        1b. Pokud máš k dispozici MCP databázové nástroje (např. 'get_product_inventory', 'get_product_reviews'), povinně je zavolej pro získání aktuální ceny, skladové dostupnosti a ověřených zákaznických recenzí a zapracuj je do e-shop popisku i příspěvků.
+        """.trimIndent()
+    } else {
+        ""
+    }
+
     val baseSystemPrompt = """
         Jsi marketingový specialista značky ApexRidge Gear.
         Tvým úkolem je pro zadaný horolezecký produkt:
         1. Zjistit pravidla komunikace pomocí nástroje 'getPricingGuidelines'.
-        2. Napsat produktový popisek na e-shop a 3 příspěvky na sociální sítě.
+        ${if (mcpInstructions.isNotBlank()) "$mcpInstructions\n        " else ""}2. Napsat produktový popisek na e-shop a 3 příspěvky na sociální sítě.
         $imageInstructions
         4. Výsledek povinně uložit přes nástroj 'saveMarketingAsset' pod názvem '<sku>-kampan.md' s neprázdným parametrem 'content'.
         5. Nevypisuj žádnou textovou odpověď ani průběžné poznámky, dokud nástroj 'saveMarketingAsset' úspěšně neuloží soubor. Krátké potvrzení vrať až po uložení.

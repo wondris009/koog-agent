@@ -20,8 +20,6 @@ dependencies {
     }
     implementation(libs.koog.agents.ext)
     implementation(libs.koog.agents.additions) {
-        exclude(group = "ai.koog", module = "agents-mcp")
-        exclude(group = "ai.koog", module = "agents-mcp-jvm")
         exclude(group = "ai.koog", module = "agents-cli")
         exclude(group = "ai.koog", module = "agents-cli-jvm")
         exclude(group = "ai.koog", module = "prompt-executor-bedrock-client")
@@ -39,7 +37,6 @@ configurations.runtimeClasspath {
     exclude(group = "io.netty")
     exclude(group = "io.projectreactor")
     exclude(group = "io.opentelemetry.kotlin")
-    exclude(group = "io.modelcontextprotocol")
     exclude(group = "com.squareup.okhttp3")
     exclude(group = "com.squareup.okio")
 }

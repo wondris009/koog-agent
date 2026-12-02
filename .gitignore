@@ -47,3 +47,5 @@ bin/
 
 /campaign_outputs
 /output-history
+
+/mcp-server/node_modules
